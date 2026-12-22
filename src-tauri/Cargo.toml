@@ -1,0 +1,21 @@
+[package]
+name = "cobble"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+
+[lib]
+name = "cobble_lib"
+
+[build-dependencies]
+tauri-build = { version = "2.7", features = [] }
+
+[dependencies]
+cobble-core = { path = "../crates/core" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "2.12", features = ["protocol-asset"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2.7"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-window-state = "2.5.0"
+tokio = { version = "1", features = ["fs", "rt-multi-thread", "time"] }

@@ -1,0 +1,24 @@
+[package]
+name = "cobble-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+
+[dependencies]
+base64 = "0.23"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.4"
+hex = "0.4"
+keyring = "4.2"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "gzip", "brotli", "json", "form", "query", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.11"
+sha2 = "0.11"
+sysinfo = { version = "0.38.4", default-features = false, features = ["system"] }
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "net", "process", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7", default-features = false }
+trash = "5.3.0"
+url = "2.5"
+zip = { version = "9", default-features = false, features = ["deflate"] }

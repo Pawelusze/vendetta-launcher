@@ -1,0 +1,446 @@
+:root {
+  color-scheme: dark;
+
+  --bg: #030000;
+  --panel: rgb(8 6 7 / 82%);
+  --raised: rgb(255 255 255 / 4%);
+  --raised-hover: rgb(255 255 255 / 7%);
+  --well: rgb(0 0 0 / 40%);
+  --well-hover: rgb(0 0 0 / 55%);
+  --scrim: rgb(3 0 0 / 60%);
+
+  --edge: rgb(255 255 255 / 8%);
+  --edge-strong: rgb(255 255 255 / 14%);
+  --edge-focus: rgb(255 255 255 / 40%);
+
+  --text: #fafafa;
+  --soft: #d4d4d8;
+  --muted: #a1a1aa;
+  --faint: #71717a;
+
+  --primary: rgb(255 255 255 / 95%);
+  --primary-hover: #ffffff;
+  --on-primary: #030000;
+
+  --accent: #e8172f;
+  --accent-tint: rgb(232 23 47 / 14%);
+  --accent-line: rgb(232 23 47 / 55%);
+  --on-accent: #ffffff;
+
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --log-error: #fca5a5;
+  --log-warning: #fcd34d;
+
+  --surface: var(--edge-strong);
+  --surface-hover: rgb(255 255 255 / 20%);
+  --rim: inset 0 0 0 1px var(--edge);
+
+  --g2: 1.45;
+  --r-xs: 4px;
+  --r-s: calc(8px * var(--g2));
+  --r-m: calc(12px * var(--g2));
+  --r-l: calc(16px * var(--g2));
+  --r-xl: calc(24px * var(--g2));
+  --r-pill: 999px;
+
+  --display: "Unbounded Variable", "Geist Variable", -apple-system, sans-serif;
+  --body: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI Variable", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", "SF Mono", ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  --size-xs: 11px;
+  --size-sm: 12px;
+  --size-md: 13px;
+  --size-base: 14px;
+  --size-lg: 16px;
+  --size-xl: 20px;
+  --size-2xl: 24px;
+  --size-4xl: 48px;
+  --tight: -0.03em;
+  --eyebrow-track: 0.08em;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  font-family: var(--body);
+  font-size: var(--size-base);
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  corner-shape: superellipse(1.585);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: var(--tight);
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+.framed {
+  outline: 1px solid var(--edge);
+  outline-offset: -1px;
+}
+
+.eyebrow {
+  color: var(--muted);
+  font-family: var(--display);
+  font-size: var(--size-xs);
+  font-weight: 500;
+  letter-spacing: var(--eyebrow-track);
+  text-transform: uppercase;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+#app {
+  opacity: 0;
+}
+
+html[data-ready] #app {
+  opacity: 1;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: default;
+}
+
+input[type="text"],
+input[type="search"] {
+  width: 100%;
+  height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-m);
+  outline: 0;
+  background: var(--well);
+  box-shadow: var(--rim);
+  transition: box-shadow 140ms var(--ease), background-color 140ms var(--ease);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+input[type="text"]:focus,
+input[type="search"]:focus {
+  background: var(--well-hover);
+  box-shadow: inset 0 0 0 1px var(--edge-focus);
+}
+
+input::placeholder {
+  color: var(--muted);
+}
+
+input[type="search"]::-webkit-search-cancel-button {
+  display: none;
+}
+
+input[type="range"] {
+  width: 100%;
+  height: 22px;
+  margin: 0;
+  background: none;
+  appearance: none;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -5.5px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--text);
+  appearance: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--edge-focus);
+  outline-offset: 2px;
+}
+
+.liquid {
+  border: 0;
+  background: var(--panel);
+  box-shadow:
+    inset 0 0 0 1px var(--edge),
+    0 16px 40px rgb(0 0 0 / 50%);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: color 140ms var(--ease);
+}
+
+.btn:hover:enabled {
+  color: var(--text);
+}
+
+.btn:disabled {
+  color: var(--faint);
+}
+
+.btn.primary,
+.btn.outline {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: var(--r-pill);
+  corner-shape: round;
+  font-family: var(--display);
+  font-size: var(--size-md);
+  letter-spacing: -0.01em;
+  transition:
+    background-color 140ms var(--ease),
+    box-shadow 140ms var(--ease),
+    color 140ms var(--ease),
+    transform 120ms var(--ease);
+}
+
+.btn.primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.btn.primary:hover:enabled {
+  background: var(--primary-hover);
+  color: var(--on-primary);
+}
+
+.btn.primary:active:enabled,
+.btn.outline:active:enabled {
+  transform: scale(0.97);
+}
+
+.btn.primary:disabled {
+  background: var(--raised);
+  box-shadow: var(--rim);
+  color: var(--faint);
+}
+
+.btn.outline {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--edge-strong);
+  color: var(--text);
+}
+
+.btn.outline:hover:enabled {
+  background: var(--raised);
+  box-shadow: inset 0 0 0 1px var(--edge-focus);
+}
+
+.btn.outline.danger {
+  box-shadow: inset 0 0 0 1px rgb(248 113 113 / 35%);
+  color: var(--danger);
+}
+
+.btn.outline.danger:hover:enabled {
+  background: rgb(248 113 113 / 10%);
+  box-shadow: inset 0 0 0 1px rgb(248 113 113 / 55%);
+  color: var(--danger);
+}
+
+.btn.outline.danger.armed,
+.btn.outline.danger.armed:hover:enabled {
+  background: rgb(248 113 113 / 18%);
+  box-shadow: inset 0 0 0 1px rgb(248 113 113 / 75%);
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.btn.small {
+  flex: none;
+  height: 28px;
+  padding: 0 12px;
+  font-size: var(--size-sm);
+}
+
+.group {
+  display: grid;
+  border-radius: var(--r-l);
+  background: var(--raised);
+  box-shadow: var(--rim);
+}
+
+.group-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 50px;
+  padding: 8px 16px;
+  color: var(--text);
+  font-weight: 500;
+}
+
+.group-row + .group-row {
+  border-top: 1px solid var(--edge);
+}
+
+.group-row.stacked {
+  display: grid;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 8px;
+  padding: 12px 16px 14px;
+}
+
+.group-row input[type="text"],
+.group-row textarea {
+  background: var(--well);
+  box-shadow: var(--rim);
+}
+
+.group-label {
+  display: grid;
+  gap: 2px;
+}
+
+.group-label small {
+  color: var(--muted);
+  font-size: var(--size-sm);
+  font-weight: 400;
+}
+
+textarea {
+  width: 100%;
+  min-height: 96px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--r-m);
+  outline: 0;
+  line-height: 1.45;
+  resize: vertical;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.circle {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--raised);
+  box-shadow: var(--rim);
+  color: var(--soft);
+  transition:
+    background-color 140ms var(--ease),
+    color 140ms var(--ease);
+}
+
+.circle:hover:enabled {
+  background: var(--raised-hover);
+  color: var(--text);
+}
+
+.link {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--edge-focus);
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  text-decoration-color: var(--text);
+}
+
+html:not([data-platform="mac"]) ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html:not([data-platform="mac"]) ::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: var(--r-pill);
+  background: var(--surface) padding-box;
+}
+
+html:not([data-platform="mac"]) ::-webkit-scrollbar-thumb:hover {
+  background: var(--surface-hover) padding-box;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(270deg);
+  }
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--scrim);
+  animation: fade-in 140ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
