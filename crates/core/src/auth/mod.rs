@@ -18,7 +18,7 @@ use crate::settings::SettingsStore;
 
 const CLIENT_ID: &str = match option_env!("COBBLE_MS_CLIENT_ID") {
     Some(id) => id,
-    None => "44fc5a73-a0c6-405c-860c-1ef9e84a5e71",
+    None => "9419b7ee-1448-4d1b-b52a-550d8f36ab56",
 };
 const EXPIRY_MARGIN: Duration = Duration::from_secs(300);
 const DEMO_TOKEN: &str = "0";
