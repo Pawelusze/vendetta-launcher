@@ -1,12 +1,11 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use cobble_core::instances::files;
 use cobble_core::instances::library::LibraryFolder;
 use cobble_core::paths::Paths;
 use gpui::Context;
 
-use crate::render::textures::{cached_local_image, load_local_image};
+use crate::render::textures::cached_local_image;
 use crate::state::notices::UndoPayload;
 use crate::state::store::AppStore;
 use crate::state::task::spawn_core_blocking;
@@ -94,11 +93,7 @@ pub trait LibraryTab: Sized + 'static {
         let label = name.clone();
         spawn_core_blocking(
             cx,
-            move |core| {
-                core.tasks.ensure_idle(&id)?;
-                let path = core.library_item_path(&id, Self::FOLDER, &name)?;
-                files::stage_trash(core.paths.root(), &path)
-            },
+            move |core| core.trash_library_item(&id, Self::FOLDER, &name),
             move |this, result, cx| {
                 let store = AppStore::of(cx);
                 match result {
@@ -120,11 +115,9 @@ pub trait LibraryTab: Sized + 'static {
             return;
         }
         let path = path.to_path_buf();
-        let runtime = AppStore::of(cx).bridge.runtime.clone();
+        let bridge = AppStore::of(cx).bridge;
         cx.spawn(async move |this, cx| {
-            let _ = runtime
-                .spawn(async move { load_local_image(&path, size, nearest).await })
-                .await;
+            bridge.local_image(path, size, nearest).await;
             let _ = this.update(cx, |this, cx| {
                 this.list().pending_images.remove(&key);
                 cx.notify();

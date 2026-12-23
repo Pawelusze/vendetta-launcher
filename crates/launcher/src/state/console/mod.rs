@@ -101,6 +101,11 @@ pub struct OpenConsole {
 impl EventEmitter<OpenConsole> for ConsoleState {}
 
 impl ConsoleState {
+    pub fn watch(&mut self, id: String, cx: &mut Context<Self>) {
+        AppStore::of(cx).bridge.core.console.set_target(id.clone());
+        self.load(id, cx);
+    }
+
     pub fn load(&mut self, id: String, cx: &mut Context<Self>) {
         self.target = id.clone();
         let loaded = if id.is_empty() {

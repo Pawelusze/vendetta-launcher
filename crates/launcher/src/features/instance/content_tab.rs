@@ -451,14 +451,7 @@ impl ContentTabView {
         }
         let bridge = AppStore::of(cx).bridge;
         cx.spawn(async move |this, cx| {
-            let core = bridge.core.clone();
-            let loaded = bridge
-                .runtime
-                .spawn(async move { catalog::categories(&core.http).await })
-                .await
-                .ok()
-                .and_then(|r| r.ok());
-            if let Some(tags) = loaded {
+            if let Ok(tags) = bridge.categories().await {
                 let _ = this.update(cx, |view, cx| {
                     view.tags = tags;
                     view.rebuild_category_options(cx);
@@ -558,17 +551,13 @@ impl ContentTabView {
                     cx.notify();
                 }
             });
-            let core = bridge.core.clone();
-            let res = bridge
-                .runtime
-                .spawn(async move { catalog::search(&core.http, &query).await })
-                .await;
+            let res = bridge.search_projects(query).await;
             let _ = this.update(cx, |view, cx| {
                 if view.search_gen != ticket {
                     return;
                 }
                 match res {
-                    Ok(Ok(page)) => {
+                    Ok(page) => {
                         view.apply_page(page, offset, cx);
                     }
                     _ => {
@@ -585,13 +574,7 @@ impl ContentTabView {
     }
 
     fn apply_page(&mut self, page: SearchPage, offset: u32, cx: &Context<Self>) {
-        let bridge = AppStore::of(cx).bridge;
-        crate::render::textures::prefetch_hits_media(
-            &bridge.runtime,
-            bridge.core.clone(),
-            &page.hits,
-            0,
-        );
+        AppStore::of(cx).bridge.prefetch_media(&page.hits, 0);
         if offset == 0 {
             self.found = page.hits;
         } else {
@@ -620,15 +603,7 @@ impl ContentTabView {
                 let bridge = store.bridge.clone();
                 let inst_id = self.instance_id.clone();
                 cx.spawn(async move |this, cx| {
-                    let core = bridge.core.clone();
-                    let res = bridge
-                        .runtime
-                        .spawn(async move {
-                            let target = core.instances.get(&inst_id)?;
-                            catalog::requirements(&core.http, &target).await
-                        })
-                        .await;
-                    if let Ok(Ok(reqs)) = res {
+                    if let Ok(reqs) = bridge.mod_requirements(inst_id).await {
                         let _ = this.update(cx, |view, cx| {
                             view.requirements = reqs;
                             cx.notify();
@@ -651,15 +626,7 @@ impl ContentTabView {
                     cx.background_executor()
                         .timer(Duration::from_millis(UPDATE_DELAY_MS))
                         .await;
-                    let core = bridge.core.clone();
-                    let res = bridge
-                        .runtime
-                        .spawn(async move {
-                            let target = core.instances.get(&inst_id)?;
-                            catalog::updates(&core.http, &core.paths, &target).await
-                        })
-                        .await;
-                    if let Ok(Ok(found)) = res {
+                    if let Ok(found) = bridge.content_updates(inst_id).await {
                         let _ = this.update(cx, |view, cx| {
                             view.updates = found;
                             cx.notify();

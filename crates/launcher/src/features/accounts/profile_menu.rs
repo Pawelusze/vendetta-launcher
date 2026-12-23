@@ -237,13 +237,7 @@ impl ProfileMenuView {
     fn check_prism(&mut self, cx: &mut Context<Self>) {
         let bridge = AppStore::of(cx).bridge;
         cx.spawn(async move |this, cx| {
-            let core = bridge.core.clone();
-            let name = bridge
-                .runtime
-                .spawn(async move { core.auth.prism_profile().await })
-                .await
-                .ok()
-                .flatten();
+            let name = bridge.prism_profile().await;
             let _ = this.update(cx, |v, cx| {
                 v.prism_name = name;
                 cx.notify();

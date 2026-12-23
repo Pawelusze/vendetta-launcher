@@ -10,9 +10,7 @@ use crate::features::instance::icon::block_thumb_el;
 use crate::i18n::{tr, tr_fmt};
 use crate::render::art::{BACKGROUNDS, background_key_for};
 use crate::render::blocks::{BLOCK_CATALOG, BlockDef, automatic_block, block_name};
-use crate::render::textures::{
-    cached_background_thumb, preload_background_thumbs, preload_block_catalog_thumbs,
-};
+use crate::render::textures::{cached_background_thumb, preload_background_thumbs};
 use crate::state::store::AppStore;
 use crate::theme;
 use crate::ui::button::Button;
@@ -81,9 +79,9 @@ impl LookTabView {
             selected_idx: None,
             preloaded: false,
         };
-        let rt = store.bridge.runtime.clone();
+        let bridge = store.bridge.clone();
         cx.spawn(async move |this, cx| {
-            let _ = rt.spawn_blocking(preload_background_thumbs).await;
+            let _ = bridge.run_blocking(preload_background_thumbs).await;
             let _ = this.update(cx, |_, cx| cx.notify());
         })
         .detach();
@@ -97,11 +95,7 @@ impl LookTabView {
         self.preloaded = true;
         let bridge = AppStore::of(cx).bridge;
         cx.spawn(async move |this, cx| {
-            let core = bridge.core.clone();
-            let _ = bridge
-                .runtime
-                .spawn(async move { preload_block_catalog_thumbs(&core).await })
-                .await;
+            bridge.preload_block_thumbs().await;
             let _ = this.update(cx, |_, cx| cx.notify());
         })
         .detach();

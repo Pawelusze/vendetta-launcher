@@ -6,7 +6,7 @@ use gpui::{Context, IntoElement, Render, RenderImage, Styled, Window, div, img, 
 use image::{Rgba, RgbaImage};
 
 use crate::anim;
-use crate::render::textures::{fetch_skin_rgba, rgba_to_render_image, skin_of};
+use crate::render::textures::{rgba_to_render_image, skin_of};
 use crate::state::store::AppStore;
 
 const DEFAULT_TINT: [f32; 3] = [60.0 / 255.0, 60.0 / 255.0, 70.0 / 255.0];
@@ -782,13 +782,7 @@ impl SkinBustView {
         let with_backdrop = self.with_backdrop;
         let req_key = spec.key.clone();
         cx.spawn(async move |this, cx| {
-            let core = bridge.core.clone();
-            let loaded = bridge
-                .runtime
-                .spawn(async move { fetch_skin_rgba(&core, &spec).await })
-                .await
-                .ok()
-                .flatten();
+            let loaded = bridge.skin(spec).await;
             if let Some(rgba) = loaded {
                 let tint = average_skin_tint(&rgba);
                 let backdrop = with_backdrop.then(|| render_hero_backdrop(tint));

@@ -271,28 +271,19 @@ impl ProjectSheetView {
                     .timer(Duration::from_millis(delay_ms))
                     .await;
             }
-            let core = bridge.core.clone();
-            let res = bridge
-                .runtime
-                .spawn(async move { catalog::details(&core.http, &id).await })
-                .await;
+            let res = bridge.project_details(id).await;
             let _ = this.update(cx, |view, cx| {
                 if view.detail_gen != ticket {
                     return;
                 }
                 match res {
-                    Ok(Ok(details)) => {
+                    Ok(details) => {
                         view.apply_details(details, cx);
                         cx.notify();
                     }
-                    Ok(Err(err)) => {
+                    Err(err) => {
                         let lang = AppStore::of(cx).lang(cx);
                         view.failure = Some(error_message(lang, err.code()));
-                        cx.notify();
-                    }
-                    Err(_) => {
-                        let lang = AppStore::of(cx).lang(cx);
-                        view.failure = Some(error_message(lang, "network"));
                         cx.notify();
                     }
                 }
@@ -346,13 +337,8 @@ impl ProjectSheetView {
             if !still_current {
                 return;
             }
-            let core = bridge.core.clone();
-            let req = vid.clone();
-            let res = bridge
-                .runtime
-                .spawn(async move { catalog::pack_contents(&core.http, &req).await })
-                .await;
-            if let Ok(Ok(loaded)) = res {
+            let res = bridge.pack_contents(vid.clone()).await;
+            if let Ok(loaded) = res {
                 if let Ok(mut cache) = CONTENTS_CACHE.lock() {
                     cache.insert(vid.clone(), loaded.clone());
                 }

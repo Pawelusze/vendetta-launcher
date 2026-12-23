@@ -50,7 +50,7 @@ fn main() {
     };
     let bridge = Arc::new(bridge);
 
-    let startup_scene = features::home::stage::preload_scene(&bridge);
+    let startup_scene = state::startup::preload_scene(&bridge);
     gpui_platform::application()
         .with_assets(Assets)
         .run(move |cx: &mut App| {

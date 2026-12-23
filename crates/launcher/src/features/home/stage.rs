@@ -19,70 +19,12 @@ use crate::render::blocks::{BlockDef, BlockStatus, block_for, grass_block};
 use crate::render::pixelfont::{PixelColor, PixelFont};
 use crate::render::scene_model::{FLOOR, FOOTER, placement, stage_unit};
 use crate::render::surface::GlassFrameBus;
-use crate::render::textures::{
-    BlockFacesRgba, SkinSpec, compose_block, fetch_skin_rgba, load_cracks, skin_of,
-};
-use crate::runtime::CoreBridge;
+use crate::render::textures::skin_of;
+use crate::state::startup::StartupScene;
 use crate::state::store::AppStore;
 use crate::state::ui::View;
 use crate::theme;
 use crate::ui::text_input::{TextInput, TextInputEvent};
-
-// Decode local surfaces while GPUI creates the window and Metal pipelines.
-// Never wait for the network, pack artwork or sign lettering on the UI thread.
-pub struct StartupScene {
-    faces: std::sync::mpsc::Receiver<(String, BlockFacesRgba)>,
-    skins: std::sync::mpsc::Receiver<(SkinSpec, image::RgbaImage)>,
-}
-
-pub fn preload_scene(bridge: &CoreBridge) -> StartupScene {
-    let (face_tx, faces) = std::sync::mpsc::channel();
-    let (skin_tx, skins) = std::sync::mpsc::channel();
-    let snapshot = bridge.core.snapshot();
-    let active = snapshot
-        .accounts
-        .entries
-        .iter()
-        .find(|a| Some(&a.id) == snapshot.accounts.active.as_ref());
-    let skin = skin_of(active);
-    let fallback = skin.url.is_some().then(|| skin_of(None));
-    for spec in std::iter::once(skin).chain(fallback) {
-        let core = bridge.core.clone();
-        let tx = skin_tx.clone();
-        bridge.runtime.spawn(async move {
-            if let Some(img) = fetch_skin_rgba(&core, &spec).await {
-                let _ = tx.send((spec, img));
-            }
-        });
-    }
-    let center = snapshot
-        .instances
-        .iter()
-        .position(|i| Some(&i.id) == snapshot.selected_instance.as_ref())
-        .unwrap_or(0);
-    let mut blocks: Vec<_> = snapshot
-        .instances
-        .iter()
-        .enumerate()
-        .filter(|(index, _)| index.abs_diff(center) <= 3)
-        .map(|(_, inst)| block_for(inst, None))
-        .collect();
-    if blocks.is_empty() {
-        blocks.push(grass_block());
-    }
-    for mut block in blocks {
-        block.icon = None;
-        block.sign = None;
-        let core = bridge.core.clone();
-        let tx = face_tx.clone();
-        bridge.runtime.spawn(async move {
-            if let Some(data) = compose_block(&core, None, &block).await {
-                let _ = tx.send((block.id, data));
-            }
-        });
-    }
-    StartupScene { faces, skins }
-}
 
 const WHEEL_STEP_MS: u128 = 170;
 const SETTINGS_WIDTH: f32 = 440.0;
@@ -328,13 +270,7 @@ impl StageView {
         self.font_loading = true;
         let bridge = AppStore::of(cx).bridge;
         cx.spawn(async move |this, cx| {
-            let core = bridge.core.clone();
-            let loaded = bridge
-                .runtime
-                .spawn(async move { PixelFont::load(&core).await })
-                .await
-                .ok()
-                .flatten();
+            let loaded = bridge.pixel_font().await;
             let _ = this.update(cx, |view, cx| {
                 view.font_loading = false;
                 view.pixel_font = loaded;
@@ -460,13 +396,7 @@ impl StageView {
             let glass = self.glass.clone();
             let block_id = block.id.clone();
             cx.spawn(async move |this, cx| {
-                let core = bridge.core.clone();
-                let composed = bridge
-                    .runtime
-                    .spawn(async move { compose_block(&core, font.as_deref(), &block).await })
-                    .await
-                    .ok()
-                    .flatten();
+                let composed = bridge.block_faces(font, block).await;
                 let _ = this.update(cx, |view, cx| {
                     view.pending_blocks.remove(&block_id);
                     if let Some(faces) = composed {
@@ -489,12 +419,7 @@ impl StageView {
             let bridge = store.bridge.clone();
             let glass = self.glass.clone();
             cx.spawn(async move |this, cx| {
-                let core = bridge.core.clone();
-                let imgs = bridge
-                    .runtime
-                    .spawn(async move { load_cracks(&core).await })
-                    .await
-                    .unwrap_or_default();
+                let imgs = bridge.cracks().await;
                 let _ = this.update(cx, |view, cx| {
                     view.cracks_loading = false;
                     if !imgs.is_empty() {
@@ -516,14 +441,7 @@ impl StageView {
             let bridge = store.bridge.clone();
             let glass = self.glass.clone();
             cx.spawn(async move |this, cx| {
-                let core = bridge.core.clone();
-                let spec = skin.clone();
-                let img = bridge
-                    .runtime
-                    .spawn(async move { fetch_skin_rgba(&core, &spec).await })
-                    .await
-                    .ok()
-                    .flatten();
+                let img = bridge.skin(skin.clone()).await;
                 let _ = this.update(cx, |view, cx| {
                     if view.pending_skin.as_deref() != Some(skin.key.as_str()) {
                         return;

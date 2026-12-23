@@ -46,8 +46,7 @@ enum LogFilter {
 pub fn open(request: &OpenConsole, cx: &mut App) {
     let instance_id = request.instance_id.clone();
     let store = AppStore::of(cx);
-    store.bridge.core.console.set_target(instance_id.clone());
-    store.console.update(cx, |s, cx| s.load(instance_id, cx));
+    store.console.update(cx, |s, cx| s.watch(instance_id, cx));
 
     let want_errors = request.errors_only && store.console.read(cx).error_count > 0;
     let existing = store

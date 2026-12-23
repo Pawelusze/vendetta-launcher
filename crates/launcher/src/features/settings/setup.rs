@@ -66,9 +66,9 @@ impl SetupView {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let store = AppStore::of(cx);
         if cached_background_banner(ART).is_none() {
-            let rt = store.bridge.runtime.clone();
+            let bridge = store.bridge.clone();
             cx.spawn(async move |this, cx| {
-                let _ = rt.spawn_blocking(|| load_background_banner(ART)).await;
+                let _ = bridge.run_blocking(|| load_background_banner(ART)).await;
                 let _ = this.update(cx, |_, cx| cx.notify());
             })
             .detach();

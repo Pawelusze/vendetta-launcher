@@ -440,12 +440,7 @@ impl DiscoverView {
             hit.gallery = Vec::new();
         }
         let bridge = AppStore::of(cx).bridge;
-        crate::render::textures::prefetch_hits_media(
-            &bridge.runtime,
-            bridge.core.clone(),
-            &page.hits,
-            if offset == 0 { 4 } else { 0 },
-        );
+        bridge.prefetch_media(&page.hits, if offset == 0 { 4 } else { 0 });
         let exhausted = page.hits.is_empty();
         if offset == 0 {
             self.hits = page.hits;
@@ -501,27 +496,18 @@ impl DiscoverView {
                     .timer(Duration::from_millis(delay_ms))
                     .await;
             }
-            let core = bridge.core.clone();
-            let res = bridge
-                .runtime
-                .spawn(async move { catalog::search(&core.http, &query).await })
-                .await;
+            let res = bridge.search_projects(query).await;
             let _ = this.update(cx, |view, cx| {
                 if view.generation != ticket {
                     return;
                 }
                 match res {
-                    Ok(Ok(page)) => {
+                    Ok(page) => {
                         view.apply_search_page(page, offset, cx);
                     }
-                    Ok(Err(err)) => {
+                    Err(err) => {
                         let lang = AppStore::of(cx).lang(cx);
                         view.failure = Some(error_message(lang, err.code()));
-                        view.loading = false;
-                    }
-                    Err(_) => {
-                        let lang = AppStore::of(cx).lang(cx);
-                        view.failure = Some(error_message(lang, "network"));
                         view.loading = false;
                     }
                 }
@@ -623,26 +609,9 @@ impl DiscoverView {
                                 if !*hovered {
                                     return;
                                 }
-                                let bridge = AppStore::of(cx).bridge;
-                                if catalog::cached_details(&hover_id).is_none() {
-                                    let core = bridge.core.clone();
-                                    let id = hover_id.clone();
-                                    bridge.runtime.spawn(async move {
-                                        let _ = catalog::details(&core.http, &id).await;
-                                    });
-                                }
-                                if let Some(ref url) = hover_cover
-                                    && !crate::render::textures::cached_remote_banner_min(url, 1120)
-                                {
-                                    let core = bridge.core.clone();
-                                    let u = url.clone();
-                                    bridge.runtime.spawn(async move {
-                                        let _ = crate::render::textures::load_remote_banner(
-                                            &core, &u, 1120,
-                                        )
-                                        .await;
-                                    });
-                                }
+                                AppStore::of(cx)
+                                    .bridge
+                                    .prefetch_project(&hover_id, hover_cover.as_deref());
                             }))
                             .on_mouse_down(
                                 MouseButton::Left,

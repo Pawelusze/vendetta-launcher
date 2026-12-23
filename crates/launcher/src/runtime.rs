@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use cobble_core::CoreState;
+use cobble_core::error::Error;
 use cobble_core::events::{ConsoleWatchCheck, CoreEvent, EventSink};
 use cobble_core::paths::Paths;
 use futures::channel::mpsc::{UnboundedReceiver, UnboundedSender, unbounded};
@@ -57,5 +58,29 @@ impl CoreBridge {
             },
             rx,
         ))
+    }
+    pub async fn run<T, F>(&self, work: impl FnOnce(Arc<CoreState>) -> F) -> Option<T>
+    where
+        T: Send + 'static,
+        F: Future<Output = T> + Send + 'static,
+    {
+        let task = self.runtime.spawn(work(self.core.clone()));
+        task.await.ok()
+    }
+
+    pub async fn try_run<T, F>(&self, work: impl FnOnce(Arc<CoreState>) -> F) -> Result<T, Error>
+    where
+        T: Send + 'static,
+        F: Future<Output = Result<T, Error>> + Send + 'static,
+    {
+        let task = self.runtime.spawn(work(self.core.clone()));
+        task.await.unwrap_or_else(|err| Err(err.into()))
+    }
+
+    pub async fn run_blocking<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Option<T> {
+        self.runtime.spawn_blocking(work).await.ok()
     }
 }

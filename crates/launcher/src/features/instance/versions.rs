@@ -1,5 +1,5 @@
-use cobble_core::game::install::{self, LwjglVersions};
-use cobble_core::game::loader::{self, Loader, LoaderKind};
+use cobble_core::game::install::LwjglVersions;
+use cobble_core::game::loader::{Loader, LoaderKind};
 use cobble_core::instances::Instance;
 use gpui::{
     AppContext, Context, Entity, FontWeight, IntoElement, ParentElement, Render, Styled, Window,
@@ -166,26 +166,9 @@ impl InstanceVersionsView {
         let bridge = AppStore::of(cx).bridge;
 
         cx.spawn(async move |this, cx| {
-            let core = bridge.core.clone();
-            let res = bridge
-                .runtime
-                .spawn(async move {
-                    let avail_fut = async {
-                        match target_loader {
-                            Some(k) => loader::versions(&core.http, k, &target_game).await.ok(),
-                            None => Some(Vec::new()),
-                        }
-                    };
-                    let lwjgl_fut = async {
-                        install::lwjgl_versions(&core.http, &core.paths, &target_game)
-                            .await
-                            .ok()
-                    };
-                    tokio::join!(avail_fut, lwjgl_fut)
-                })
-                .await;
+            let checked = bridge.available_versions(target_game, target_loader).await;
 
-            let Ok((available, libraries)) = res else {
+            let Some((available, libraries)) = checked else {
                 return;
             };
 

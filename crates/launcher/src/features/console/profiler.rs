@@ -65,14 +65,7 @@ impl ProfilerView {
         let bridge = AppStore::of(cx).bridge;
         self._poll_task = Some(cx.spawn(async move |this, cx| {
             loop {
-                let core = bridge.core.clone();
-                let id_req = target.clone();
-                let next = bridge
-                    .runtime
-                    .spawn(async move { core.runner.sample(id_req).await })
-                    .await
-                    .ok()
-                    .flatten();
+                let next = bridge.sample(target.clone()).await;
                 let alive = this
                     .update(cx, |view, cx| {
                         if view.instance != target {

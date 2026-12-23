@@ -1,78 +1,14 @@
-use cobble_core::instances::files::restore_trash;
 use gpui::{
     AnyElement, App, ClipboardItem, FontWeight, InteractiveElement, IntoElement, MouseButton,
     ParentElement, SharedString, StatefulInteractiveElement, Styled, Window, div,
     prelude::FluentBuilder, px, rgb, rgba,
 };
 
-use crate::i18n::{error_detail_message, tr, tr_fmt};
-use crate::state::notices::{NoticeAction, NoticeActionKind, NoticeKind, UndoPayload};
+use crate::i18n::tr;
+use crate::state::notices::{NoticeAction, NoticeActionKind, NoticeKind, execute_undo_payload};
 use crate::state::store::AppStore;
 use crate::theme;
 use crate::ui::icon::icon;
-
-pub fn execute_undo_payload(payload: UndoPayload, cx: &mut App) {
-    let store = AppStore::of(cx);
-    let lang = store.lang(cx);
-    let label = payload.label().to_owned();
-    let bridge = store.bridge;
-    let instances = store.instances;
-    let content = store.content;
-    let notices = store.notices;
-
-    match payload {
-        UndoPayload::Instance { instance, ticket } => {
-            let inst_clone = (*instance).clone();
-            match bridge.core.instances.restore_deleted(inst_clone, &ticket) {
-                Ok(restored) => {
-                    let id = restored.id.clone();
-                    instances.update(cx, |s, cx| {
-                        s.add(restored, cx);
-                        s.select(id, cx);
-                    });
-                    let msg = tr_fmt(lang, "notice.restored", &[("name", &label)]);
-                    notices.update(cx, |n, cx| n.show_success(msg, None, cx));
-                }
-                Err(err) => {
-                    let msg = error_detail_message(lang, err.code(), &err.to_string());
-                    notices.update(cx, |n, cx| n.show(msg, None, cx));
-                }
-            }
-        }
-        UndoPayload::Content {
-            instance_id,
-            record,
-            ticket,
-            ..
-        } => match bridge
-            .core
-            .instances
-            .restore_content(&instance_id, record, &ticket)
-        {
-            Ok(updated) => {
-                instances.update(cx, |s, cx| s.replace(updated, cx));
-                content.update(cx, |c, cx| c.refresh(instance_id, cx));
-                let msg = tr_fmt(lang, "notice.restored", &[("name", &label)]);
-                notices.update(cx, |n, cx| n.show_success(msg, None, cx));
-            }
-            Err(err) => {
-                let msg = error_detail_message(lang, err.code(), &err.to_string());
-                notices.update(cx, |n, cx| n.show(msg, None, cx));
-            }
-        },
-        UndoPayload::LibraryItem { ticket, .. } => match restore_trash(&ticket) {
-            Ok(()) => {
-                instances.update(cx, |_, cx| cx.notify());
-                let msg = tr_fmt(lang, "notice.restored", &[("name", &label)]);
-                notices.update(cx, |n, cx| n.show_success(msg, None, cx));
-            }
-            Err(err) => {
-                let msg = error_detail_message(lang, err.code(), &err.to_string());
-                notices.update(cx, |n, cx| n.show(msg, None, cx));
-            }
-        },
-    }
-}
 
 fn render_action_btn(
     id: SharedString,

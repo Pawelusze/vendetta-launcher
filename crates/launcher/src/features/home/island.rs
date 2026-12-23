@@ -107,14 +107,7 @@ impl IslandView {
                     })
                     .unwrap_or(false);
                 if active {
-                    let core = bridge.core.clone();
-                    let id_req = id.clone();
-                    let sample = bridge
-                        .runtime
-                        .spawn(async move { core.runner.sample(id_req).await })
-                        .await
-                        .ok()
-                        .flatten();
+                    let sample = bridge.sample(id.clone()).await;
                     let keep = this
                         .update(cx, |view, cx| {
                             if view.polling_id.as_deref() != Some(id.as_str()) {

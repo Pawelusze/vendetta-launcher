@@ -13,6 +13,7 @@ use crate::events::{ConsoleWatchCheck, CoreEvent, EventSink};
 use crate::game::install;
 use crate::game::loader::{self, Loader, LoaderKind};
 use crate::game::textures::TextureCache;
+use crate::instances::files::{self, UndoTicket};
 use crate::instances::library::{self, ExportFormat, LibraryFolder, Part};
 use crate::instances::{Instance, InstanceStore, NewInstance};
 use crate::modrinth::{content, export};
@@ -83,7 +84,7 @@ impl CoreState {
             .build()?;
         let paths = Paths::new(root);
         let stale_root = paths.root().to_path_buf();
-        runtime.spawn_blocking(move || crate::instances::files::flush_stale_trash(&stale_root));
+        runtime.spawn_blocking(move || files::flush_stale_trash(&stale_root));
         let settings = Arc::new(SettingsStore::load(&paths)?);
         let auth = Arc::new(Auth::load(http.clone(), &paths, Arc::clone(&settings))?);
         let (instances, abandoned_installs) = InstanceStore::load(paths.clone())?;
@@ -338,10 +339,7 @@ impl CoreState {
         self.runner.play_offline(id)
     }
 
-    pub async fn stage_delete_instance(
-        &self,
-        id: String,
-    ) -> Result<(Instance, crate::instances::files::UndoTicket)> {
+    pub async fn stage_delete_instance(&self, id: String) -> Result<(Instance, UndoTicket)> {
         self.tasks.ensure_idle(&id)?;
         let instances = Arc::clone(&self.instances);
         let removed = id.clone();
@@ -372,5 +370,16 @@ impl CoreState {
     ) -> Result<PathBuf> {
         self.instances.get(id)?;
         library::game_child(&self.paths, id, folder.name(), name)
+    }
+
+    pub fn trash_library_item(
+        &self,
+        id: &str,
+        folder: LibraryFolder,
+        name: &str,
+    ) -> Result<UndoTicket> {
+        self.tasks.ensure_idle(id)?;
+        let path = self.library_item_path(id, folder, name)?;
+        files::stage_trash(self.paths.root(), &path)
     }
 }

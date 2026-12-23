@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use cobble_core::events::CoreEvent;
-use cobble_core::instances::library::DroppedFile;
+use cobble_core::instances::library::{DroppedFile, classify_files};
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{
@@ -21,12 +21,12 @@ use crate::features::dialogs::duplicate::DuplicateDialogView;
 use crate::features::dialogs::incompatible::IncompatibleDialogView;
 use crate::features::dialogs::new_instance::NewInstanceView;
 use crate::features::discover::view::DiscoverView;
-use crate::features::home::stage::{StageView, StartupScene};
+use crate::features::home::stage::StageView;
 use crate::features::settings::panel::SettingsPanelView;
 use crate::features::settings::setup::SetupView;
 use crate::features::shell::drop_overlay::{DropCounts, render_drop_overlay};
 use crate::features::shell::navbar::render_navbar;
-use crate::features::shell::notice_line::{execute_undo_payload, render_notice_line};
+use crate::features::shell::notice_line::render_notice_line;
 use crate::features::shell::window_controls::resize_edges;
 use crate::i18n::{tr, tr_fmt};
 use crate::macos;
@@ -38,8 +38,9 @@ use crate::state::accounts::AccountsState;
 use crate::state::console::{ConsoleState, OpenConsole};
 use crate::state::content::ContentState;
 use crate::state::instances::InstancesState;
-use crate::state::notices::NoticeState;
+use crate::state::notices::{NoticeState, execute_undo_payload};
 use crate::state::settings::SettingsState;
+use crate::state::startup::{StartupScene, warm_up_catalog};
 use crate::state::store::AppStore;
 use crate::state::ui::{UiState, View};
 use crate::theme;
@@ -231,68 +232,12 @@ impl LauncherApp {
         })
         .detach();
 
-        // Warm up Modrinth TLS/HTTP2, categories, and default Modpacks + Mods pages in the background
-        // after first paint so opening Modpacks or Manage -> Browse is instant.
-        let warm_bridge = bridge.clone();
-        let warm_inst = instances
-            .read(cx)
-            .selected()
-            .map(|i| (i.game_version.clone(), i.loader.as_ref().map(|l| l.kind)));
-        bridge.runtime.spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(350)).await;
-            let http = warm_bridge.core.http.clone();
-            let modpacks_q = cobble_core::catalog::SearchQuery {
-                text: String::new(),
-                kind: cobble_core::catalog::ProjectKind::Modpack,
-                game_version: None,
-                loader: None,
-                sort: cobble_core::catalog::SearchSort::Relevance,
-                offset: 0,
-                category: None,
-                side: None,
-            };
-            let mods_q = warm_inst.and_then(|(ver, loader)| {
-                loader.map(|l| cobble_core::catalog::SearchQuery {
-                    text: String::new(),
-                    kind: cobble_core::catalog::ProjectKind::Mod,
-                    game_version: Some(ver),
-                    loader: Some(l),
-                    sort: cobble_core::catalog::SearchSort::Relevance,
-                    offset: 0,
-                    category: None,
-                    side: None,
-                })
-            });
-            let mods_fut = async {
-                match mods_q {
-                    Some(q) => cobble_core::catalog::search(&http, &q).await.ok(),
-                    None => None,
-                }
-            };
-            let (_, modpacks_res, mods_res) = tokio::join!(
-                cobble_core::catalog::categories(&http),
-                cobble_core::catalog::search(&http, &modpacks_q),
-                mods_fut,
-            );
-            if let Ok(page) = modpacks_res {
-                let slice = &page.hits[..page.hits.len().min(12)];
-                crate::render::textures::prefetch_hits_media(
-                    &warm_bridge.runtime,
-                    warm_bridge.core.clone(),
-                    slice,
-                    2,
-                );
-            }
-            if let Some(page) = mods_res {
-                let slice = &page.hits[..page.hits.len().min(12)];
-                crate::render::textures::prefetch_hits_media(
-                    &warm_bridge.runtime,
-                    warm_bridge.core.clone(),
-                    slice,
-                    0,
-                );
-            }
+        let selected = instances.read(cx).selected();
+        let mods_target = selected.and_then(|instance| {
+            let loader = instance.loader.as_ref()?.kind;
+            Some((instance.game_version.clone(), loader))
         });
+        warm_up_catalog(&bridge, mods_target);
 
         let focus_handle = cx.focus_handle();
         window.focus(&focus_handle, cx);
@@ -543,17 +488,12 @@ impl LauncherApp {
         let ticket = self.drop_ticket;
         let paths: Vec<PathBuf> = event.drag(cx).paths().to_vec();
         let art = self.current_art(cx);
-        let rt = self.bridge.runtime.clone();
+        let bridge = self.bridge.clone();
         cx.spawn(async move |this, cx| {
-            let res = rt
-                .spawn_blocking(move || {
-                    (
-                        tint_for_art(art),
-                        cobble_core::instances::library::classify_files(&paths),
-                    )
-                })
+            let res = bridge
+                .run_blocking(move || (tint_for_art(art), classify_files(&paths)))
                 .await;
-            if let Ok((tint, kinds)) = res {
+            if let Some((tint, kinds)) = res {
                 let _ = this.update(cx, |app, cx| {
                     if app.dragging && app.drop_ticket == ticket {
                         app.drop_tint = tint;
@@ -585,13 +525,10 @@ impl LauncherApp {
         let content = self.content.clone();
         let notices = self.notices.clone();
         let lang = self.settings.read(cx).language();
-        let rt = bridge.runtime.clone();
         let paths_for_cls = owned.clone();
         cx.spawn(async move |_this, cx| {
-            let Ok(kinds) = rt
-                .spawn_blocking(move || {
-                    cobble_core::instances::library::classify_files(&paths_for_cls)
-                })
+            let Some(kinds) = bridge
+                .run_blocking(move || classify_files(&paths_for_cls))
                 .await
             else {
                 return;

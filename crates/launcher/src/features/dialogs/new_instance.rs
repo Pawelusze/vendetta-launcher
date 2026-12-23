@@ -149,12 +149,11 @@ impl NewInstanceView {
         let art_key = background_key_for(if version.is_empty() { "26.4" } else { &version }, None);
         let initial_banner = cached_background_banner(art_key);
         let loading_art = if initial_banner.is_none() {
-            let rt = store.bridge.runtime.clone();
+            let bridge = store.bridge.clone();
             cx.spawn(async move |this, cx| {
-                let loaded = rt
-                    .spawn_blocking(move || load_background_banner(art_key))
+                let loaded = bridge
+                    .run_blocking(move || load_background_banner(art_key))
                     .await
-                    .ok()
                     .flatten();
                 let _ = this.update(cx, |v, cx| {
                     if v.loading_art == Some(art_key) {
@@ -473,12 +472,11 @@ impl Render for NewInstanceView {
         } else {
             if self.loading_art != Some(art_key) {
                 self.loading_art = Some(art_key);
-                let rt = store.bridge.runtime.clone();
+                let bridge = store.bridge.clone();
                 cx.spawn(async move |this, cx| {
-                    let loaded = rt
-                        .spawn_blocking(move || load_background_banner(art_key))
+                    let loaded = bridge
+                        .run_blocking(move || load_background_banner(art_key))
                         .await
-                        .ok()
                         .flatten();
                     let _ = this.update(cx, |v, cx| {
                         if v.loading_art == Some(art_key) {
