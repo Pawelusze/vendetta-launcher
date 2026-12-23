@@ -130,6 +130,27 @@ pub fn detect_installed(paths: &Paths) -> Vec<DetectedJava> {
         }
     }
 
+    #[cfg(target_os = "linux")]
+    if let Ok(entries) = std::fs::read_dir("/usr/lib/jvm") {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            push(entry.path().join("bin/java"), name);
+        }
+    }
+
+    #[cfg(windows)]
+    if let Some(programs) = std::env::var_os("ProgramFiles") {
+        for vendor in ["Java", "Eclipse Adoptium", "Microsoft", "Zulu", "BellSoft"] {
+            let Ok(entries) = std::fs::read_dir(PathBuf::from(&programs).join(vendor)) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                push(entry.path().join("bin/javaw.exe"), name);
+            }
+        }
+    }
+
     found
 }
 

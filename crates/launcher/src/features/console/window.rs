@@ -17,6 +17,9 @@ use gpui::{
 use crate::app::macos;
 use crate::features::console::logcolor::colorize;
 use crate::features::console::profiler::ProfilerView;
+use crate::features::shell::window_controls::{
+    drag_area, leading_padding, resize_edges, window_controls,
+};
 use crate::i18n::format::clock_time;
 use crate::i18n::tr;
 use crate::state::instances::InstancesState;
@@ -927,7 +930,7 @@ impl Render for ConsoleWindowView {
             .id("console-header")
             .flex_none()
             .min_h(px(54.0))
-            .pl(px(88.0))
+            .pl(px(leading_padding()))
             .pr(px(18.0))
             .flex()
             .items_center()
@@ -953,7 +956,8 @@ impl Render for ConsoleWindowView {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(tab_seg),
             )
-            .child(div().flex_1().min_w_0());
+            .child(drag_area().flex_1().min_w_0().h(px(54.0)))
+            .children(window_controls(window));
 
         let body: AnyElement = match self.tab {
             ConsoleTab::Profiler => {
@@ -1209,5 +1213,6 @@ impl Render for ConsoleWindowView {
             .flex_col()
             .child(header)
             .child(body)
+            .children(resize_edges(window))
     }
 }

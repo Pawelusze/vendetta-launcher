@@ -17,7 +17,7 @@ use crate::features::instance::menu::{InstanceMenuState, render_instance_menu};
 use crate::i18n::tr;
 use crate::render::blocks::{BlockDef, BlockStatus, block_for, grass_block};
 use crate::render::pixelfont::{PixelColor, PixelFont};
-use crate::render::scene::{FLOOR, FOOTER, placement, stage_unit};
+use crate::render::scene_model::{FLOOR, FOOTER, placement, stage_unit};
 use crate::render::surface::GlassFrameBus;
 use crate::render::textures::{
     BlockFacesRgba, SkinSpec, compose_block, fetch_skin_rgba, load_cracks, skin_of,

@@ -389,10 +389,22 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "error.permissionDenied" => Some("Permission denied when accessing this folder."),
         "console.title" => Some("Console"),
         "account.offline" => Some("Offline"),
-        "tooltip.newInstance" => Some("New instance (⌘N)"),
-        "tooltip.console" => Some("Console & profiler (⌘L)"),
+        "tooltip.newInstance" => Some(if cfg!(target_os = "macos") {
+            "New instance (⌘N)"
+        } else {
+            "New instance (Ctrl+N)"
+        }),
+        "tooltip.console" => Some(if cfg!(target_os = "macos") {
+            "Console & profiler (⌘L)"
+        } else {
+            "Console & profiler (Ctrl+L)"
+        }),
         "tooltip.consoleDisabled" => Some("Create an instance to open the console"),
-        "tooltip.settings" => Some("Settings (⌘,)"),
+        "tooltip.settings" => Some(if cfg!(target_os = "macos") {
+            "Settings (⌘,)"
+        } else {
+            "Settings (Ctrl+,)"
+        }),
         "tooltip.manage" => Some("Mods, worlds & instance settings"),
         "tooltip.renameHint" => Some("Click to rename"),
         "nav.newInstance" => Some("New instance"),

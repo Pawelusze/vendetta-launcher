@@ -573,7 +573,6 @@ impl Render for NewInstanceView {
                         .child(img(image).size_full().object_fit(ObjectFit::Cover)),
                 )
             })
-            // 4-stop vertical vignette matching NewInstance.svelte .banner::after
             .child(
                 div()
                     .absolute()

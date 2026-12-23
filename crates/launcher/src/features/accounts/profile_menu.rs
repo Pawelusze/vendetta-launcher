@@ -1028,7 +1028,6 @@ fn avatar_box(image: Option<Arc<gpui::RenderImage>>, size: f32) -> AnyElement {
 }
 
 fn microsoft_logo() -> AnyElement {
-    // 4-color Microsoft flag matching ProfileMenu.svelte:126 (15x15px)
     div()
         .size(px(15.0))
         .flex_none()

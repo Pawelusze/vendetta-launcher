@@ -28,6 +28,7 @@ use crate::features::settings::setup::SetupView;
 use crate::features::shell::drop_overlay::{DropCounts, render_drop_overlay};
 use crate::features::shell::navbar::render_navbar;
 use crate::features::shell::notice_line::{execute_undo_payload, render_notice_line};
+use crate::features::shell::window_controls::resize_edges;
 use crate::i18n::{tr, tr_fmt};
 use crate::render::art::{DEFAULT_BACKGROUND, background_key_for};
 use crate::render::surface::{GlassFrameBus, glass_backdrop};
@@ -708,7 +709,12 @@ impl Render for LauncherApp {
         let veil = if view == View::Home { 1.14 } else { 0.0 };
         self.glass.begin_frame(art, veil);
 
-        let navbar = render_navbar(self.profile_menu.clone(), self.nav_track.clone(), cx);
+        let navbar = render_navbar(
+            self.profile_menu.clone(),
+            self.nav_track.clone(),
+            window,
+            cx,
+        );
 
         let main_content = if view == View::Home {
             self.last_view = View::Home;
@@ -838,6 +844,7 @@ impl Render for LauncherApp {
             .children(self.duplicate_dialog.as_ref().map(|(_, d)| d.clone()))
             .children(notice_line)
             .children(drop_overlay)
+            .children(resize_edges(window))
             .into_any_element()
     }
 }

@@ -4,6 +4,7 @@ use gpui::{
 };
 
 use crate::features::accounts::profile_menu::ProfileMenuView;
+use crate::features::shell::window_controls::{drag_area, leading_padding, window_controls};
 use crate::i18n::tr;
 use crate::state::store::AppStore;
 use crate::state::ui::View;
@@ -15,6 +16,7 @@ use crate::ui::tooltip::tooltip_text;
 pub fn render_navbar(
     profile_menu: Entity<ProfileMenuView>,
     nav_track: SegmentedTrack,
+    window: &Window,
     cx: &App,
 ) -> AnyElement {
     let store = AppStore::of(cx);
@@ -103,7 +105,7 @@ pub fn render_navbar(
         .flex_none()
         .items_center()
         .gap(px(22.0))
-        .pl(px(92.0))
+        .pl(px(leading_padding()))
         .pr(px(22.0))
         .on_mouse_down(MouseButton::Left, |event, window, cx| {
             AppStore::of(cx).ui.update(cx, |u, cx| {
@@ -126,7 +128,7 @@ pub fn render_navbar(
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .child(nav_seg),
         )
-        .child(div().flex_1().h_full())
+        .child(drag_area().flex_1().h_full())
         .child(
             div()
                 .flex()
@@ -137,6 +139,7 @@ pub fn render_navbar(
                 .child(settings_btn)
                 .child(profile_menu),
         )
+        .children(window_controls(window))
         .into_any_element()
 }
 

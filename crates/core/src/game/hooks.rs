@@ -30,8 +30,12 @@ pub async fn run(command: &str, context: &Context<'_>) -> Result<bool> {
 
 #[cfg(windows)]
 fn shell(command: &str) -> Command {
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
     let mut shell = Command::new("cmd");
-    shell.arg("/C").arg(command);
+    shell
+        .raw_arg("/C")
+        .raw_arg(command)
+        .creation_flags(CREATE_NO_WINDOW);
     shell
 }
 

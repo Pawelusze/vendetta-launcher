@@ -105,7 +105,6 @@ fn hsl_to_rgb(h_deg: f32, s: f32, l: f32) -> [f32; 3] {
 }
 
 pub fn render_hero_backdrop(tint: [f32; 3]) -> Arc<RenderImage> {
-    // 304 x 200 AccountHero background matching AccountHero.svelte:39-59
     let w = 152u32;
     let h = 100u32;
     let mut img = RgbaImage::new(w, h);
@@ -328,7 +327,6 @@ fn render_bust_frame_with_buf(
         &all_parts[..5]
     };
 
-    // Exact CSS animations from SkinBust.svelte:191-208
     let breathe_p = (t / 4.2).fract();
     let breathe_t = if breathe_p < 0.5 {
         anim::EASE_IN_OUT.eval(breathe_p * 2.0)
@@ -383,7 +381,6 @@ fn render_bust_frame_with_buf(
             z: part.z * unit,
         };
 
-        // 6 faces matching SkinBust.svelte:14-19 (TL, TR, BR, BL in local face space)
         let face_defs: [([Vec3; 4], f32, f32, f32, f32, f32); 6] = [
             // front (+Z)
             (

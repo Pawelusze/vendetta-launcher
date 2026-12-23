@@ -395,10 +395,22 @@ pub fn lookup(key: &str) -> Option<&'static str> {
         "error.permissionDenied" => Some("Brak uprawnień do zapisu lub odczytu tego folderu."),
         "console.title" => Some("Konsola"),
         "account.offline" => Some("Offline"),
-        "tooltip.newInstance" => Some("Nowa instancja (⌘N)"),
-        "tooltip.console" => Some("Konsola i profiler (⌘L)"),
+        "tooltip.newInstance" => Some(if cfg!(target_os = "macos") {
+            "Nowa instancja (⌘N)"
+        } else {
+            "Nowa instancja (Ctrl+N)"
+        }),
+        "tooltip.console" => Some(if cfg!(target_os = "macos") {
+            "Konsola i profiler (⌘L)"
+        } else {
+            "Konsola i profiler (Ctrl+L)"
+        }),
         "tooltip.consoleDisabled" => Some("Utwórz instancję, aby otworzyć konsolę"),
-        "tooltip.settings" => Some("Ustawienia (⌘,)"),
+        "tooltip.settings" => Some(if cfg!(target_os = "macos") {
+            "Ustawienia (⌘,)"
+        } else {
+            "Ustawienia (Ctrl+,)"
+        }),
         "tooltip.manage" => Some("Mody, światy i ustawienia instancji"),
         "tooltip.renameHint" => Some("Kliknij, aby zmienić nazwę"),
         "nav.newInstance" => Some("Nowa instancja"),

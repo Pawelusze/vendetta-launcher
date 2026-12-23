@@ -11,6 +11,7 @@ use gpui::{
 use crate::anim;
 use crate::features::settings::memory_field::{MemoryChange, MemoryField};
 use crate::features::settings::panel::parse_pixels;
+use crate::features::shell::window_controls::{drag_area, resize_edges, window_controls};
 use crate::i18n::format::gigabytes;
 use crate::i18n::{Language, tr, tr_fmt};
 use crate::render::textures::{cached_background_banner, load_background_banner};
@@ -605,6 +606,20 @@ impl Render for SetupView {
                 }
             })
             .child(
+                drag_area()
+                    .absolute()
+                    .top_0()
+                    .left_0()
+                    .right_0()
+                    .h(px(theme::NAVBAR_HEIGHT))
+                    .px(px(22.0))
+                    .flex()
+                    .items_center()
+                    .justify_end()
+                    .children(window_controls(window)),
+            )
+            .children(resize_edges(window))
+            .child(
                 div()
                     .w(px(810.))
                     .h(px(458.))
@@ -705,7 +720,6 @@ fn plain_btn(
 }
 
 fn vendetta_logo() -> AnyElement {
-    // Exact 3-face isometric Vendetta cube from Setup.svelte:71-76 (38x38, viewBox 0 0 64 64)
     canvas(
         |_, _, _| {},
         move |bounds: Bounds<Pixels>, _, window, _| {

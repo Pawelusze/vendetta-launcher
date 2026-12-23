@@ -2,7 +2,11 @@ use gpui::{BoxShadow, Hsla, Pixels, px, rgba};
 
 pub const FONT_BODY: &str = "Geist";
 pub const FONT_DISPLAY: &str = "Unbounded";
-pub const FONT_EDITORIAL: &str = "Helvetica Neue";
+pub const FONT_EDITORIAL: &str = if cfg!(target_os = "macos") {
+    "Helvetica Neue"
+} else {
+    FONT_BODY
+};
 pub const FONT_MONO: &str = "JetBrains Mono";
 
 pub const NAVBAR_HEIGHT: f32 = 56.0;

@@ -1,0 +1,102 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["build/**"]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: never
+  RUST_VERSION: "1.100.1"
+  LINUX_PACKAGES: >-
+    clang cmake pkg-config libfontconfig-dev libfreetype-dev libwayland-dev
+    libxkbcommon-dev libxkbcommon-x11-dev libx11-xcb-dev libxcb1-dev libvulkan-dev
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal && rustup default ${{ env.RUST_VERSION }}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_PACKAGES }}
+      - run: cargo test --locked -p cobble-core -p cobble-launcher
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal && rustup default ${{ env.RUST_VERSION }}
+      - run: sudo apt-get update && sudo apt-get install -y ${{ env.LINUX_PACKAGES }} xvfb mesa-vulkan-drivers imagemagick x11-apps
+      - run: cargo build --locked --release -p cobble-launcher
+      - run: packaging/linux/package.sh
+      - name: Start the installed package
+        run: |
+          sudo apt-get install -y ./target/release/bundle/linux/*.deb
+          data="$HOME/.local/share/dev.cobble.launcher"
+          mkdir -p "$data"
+          echo '{"setupDone":true}' > "$data/settings.json"
+          xvfb-run -s "-screen 0 1400x900x24" bash -c '
+            vendetta > smoke.log 2>&1 &
+            pid=$!
+            sleep 25
+            import -window root smoke-linux.png
+            kill -0 $pid
+          ' || { cat smoke.log; exit 1; }
+          cat smoke.log
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-linux
+          path: smoke*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vendetta-linux
+          path: target/release/bundle/linux/*
+
+  windows:
+    runs-on: windows-2022
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install ${{ env.RUST_VERSION }} --profile minimal && rustup default ${{ env.RUST_VERSION }}
+      - run: cargo build --locked --release -p cobble-launcher
+      - shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          ./packaging/windows/package.ps1
+      - name: Start the installed package
+        shell: pwsh
+        run: |
+          $setup = Get-Item target/release/bundle/windows/*_setup.exe
+          Start-Process $setup -ArgumentList "/S" -Wait
+          $data = "$env:APPDATA/dev.cobble.launcher"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          Set-Content "$data/settings.json" '{"setupDone":true}'
+          $app = Start-Process "$env:LOCALAPPDATA/Programs/Vendetta/Vendetta.exe" -PassThru
+          Start-Sleep 25
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+          [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen(0, 0, 0, 0, $bitmap.Size)
+          $bitmap.Save("$PWD/smoke-windows.png")
+          if ($app.HasExited) { throw "Vendetta exited with code $($app.ExitCode)" }
+          Stop-Process $app
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-windows
+          path: smoke*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vendetta-windows
+          path: target/release/bundle/windows/*

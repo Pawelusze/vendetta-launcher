@@ -22,7 +22,11 @@ impl Paths {
                     .join(APP_IDENTIFIER)
             })
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(windows)]
+        {
+            std::env::var_os("APPDATA").map(|dir| PathBuf::from(dir).join(APP_IDENTIFIER))
+        }
+        #[cfg(not(any(target_os = "macos", windows)))]
         {
             std::env::var_os("XDG_DATA_HOME")
                 .map(PathBuf::from)

@@ -1,4 +1,8 @@
 #![allow(unexpected_cfgs)]
+#![cfg_attr(
+    all(target_os = "windows", not(debug_assertions)),
+    windows_subsystem = "windows"
+)]
 
 mod anim;
 mod app;
@@ -25,10 +29,14 @@ use crate::runtime::CoreBridge;
 
 actions!(vendetta, [Quit]);
 
-// Tauri specifies trafficLightPosition { x: 18, y: 29 } (vertical center).
 // GPUI positions the button top-left from the titlebar top; macOS close button height is 16pt -> 29 - 8 = 21.
 const TRAFFIC_LIGHT_X: f32 = 18.0;
 const TRAFFIC_LIGHT_Y: f32 = 21.0;
+const QUIT_KEYS: &str = if cfg!(target_os = "macos") {
+    "cmd-q"
+} else {
+    "ctrl-q"
+};
 
 fn main() {
     bench::init();
@@ -47,7 +55,7 @@ fn main() {
         .run(move |cx: &mut App| {
             load_embedded_fonts(cx);
 
-            cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
+            cx.bind_keys([KeyBinding::new(QUIT_KEYS, Quit, None)]);
             cx.on_action(|_: &Quit, cx| cx.quit());
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
@@ -69,6 +77,7 @@ fn main() {
                     traffic_light_position: Some(point(px(TRAFFIC_LIGHT_X), px(TRAFFIC_LIGHT_Y))),
                 }),
                 window_background: WindowBackgroundAppearance::Opaque,
+                app_id: Some("dev.cobble.launcher".into()),
                 focus: true,
                 show: true,
                 ..Default::default()

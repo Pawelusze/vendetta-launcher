@@ -1,7 +1,4 @@
-node_modules/
-dist/
 target/
-src-tauri/gen/schemas/
 .env
 .env.*
 .idea/

@@ -111,11 +111,22 @@ pub fn account_kind(lang: Language, account: &Account, has_game_account: bool) -
     }
 }
 
-pub fn clock_time(timestamp_ms: u64) -> String {
-    let secs = (timestamp_ms / 1000) as libc::time_t;
+#[cfg(unix)]
+fn local_time(secs: libc::time_t) -> Option<libc::tm> {
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    let ok = unsafe { !libc::localtime_r(&secs, &mut tm).is_null() };
-    if ok {
+    let filled = unsafe { !libc::localtime_r(&secs, &mut tm).is_null() };
+    filled.then_some(tm)
+}
+
+#[cfg(windows)]
+fn local_time(secs: libc::time_t) -> Option<libc::tm> {
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    let filled = unsafe { libc::localtime_s(&mut tm, &secs) == 0 };
+    filled.then_some(tm)
+}
+
+pub fn clock_time(timestamp_ms: u64) -> String {
+    if let Some(tm) = local_time((timestamp_ms / 1000) as libc::time_t) {
         format!("{:02}:{:02}:{:02}", tm.tm_hour, tm.tm_min, tm.tm_sec)
     } else {
         let day_secs = (timestamp_ms / 1000) % 86_400;
