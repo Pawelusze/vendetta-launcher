@@ -14,13 +14,13 @@ use tokio::task::spawn_blocking;
 
 use super::{
     DependencyKind, Project, ProjectVersion, compatible_by_hash, compatible_tags, is_allowed,
-    projects, safe_relative, version, versions, versions_by_ids,
+    projects, version, versions, versions_by_ids,
 };
 use crate::error::{Error, Result};
 use crate::game::download;
 use crate::game::loader::LoaderKind;
 use crate::instances::{ContentKind, ContentRecord, Instance, files};
-use crate::paths::Paths;
+use crate::paths::{Paths, safe_relative};
 
 const HASH_BUFFER: usize = 64 * 1024;
 const MAX_HASH_CACHE: usize = 2048;

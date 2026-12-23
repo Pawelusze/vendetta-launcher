@@ -12,7 +12,7 @@ Third-party Minecraft: Java Edition launcher, native Rust with GPUI.
 - KISS, YAGNI, early returns, and match the existing style. Plain structs and functions first; add traits, generics or macros only for a real need.
 - No comments or doc comments. The only exception is `// TODO:` with one sentence of at most 15 words.
 - No new `unwrap()` outside tests. In `core`, return `crate::error::Result`.
-- Keep `unsafe` in the macOS code (`render/metal`, `app/macos.rs`, `anim.rs`).
+- Keep `unsafe` in the macOS code (`render/metal`, `macos.rs`, `anim.rs`).
 - Never block the UI thread: run I/O and network on the `CoreBridge` runtime. `core` reports back only through `CoreEvent`.
 - Keep views thin and put logic in `state` or `core`.
 - Every UI text goes into both `i18n/pl.rs` and `i18n/en.rs`.

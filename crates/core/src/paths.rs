@@ -1,4 +1,6 @@
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
+
+use crate::error::{Error, Result};
 
 const APP_IDENTIFIER: &str = "dev.cobble.launcher";
 
@@ -156,5 +158,32 @@ impl Paths {
         self.texture_cache_root()
             .join(version)
             .join("font_default.json")
+    }
+}
+
+pub fn safe_relative(path: &str) -> Result<PathBuf> {
+    let candidate = Path::new(path);
+    let safe = !path.is_empty()
+        && !path.contains('\\')
+        && candidate
+            .components()
+            .all(|component| matches!(component, Component::Normal(_)));
+    if safe {
+        Ok(candidate.to_owned())
+    } else {
+        Err(Error::UnsafePack(path.to_owned()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_escaping_paths() {
+        assert!(safe_relative("mods/a.jar").is_ok());
+        for path in ["../a", "mods/../../a", "/etc/passwd", "", "mods\\..\\a"] {
+            assert!(safe_relative(path).is_err(), "{path}");
+        }
     }
 }

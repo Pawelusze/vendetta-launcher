@@ -18,7 +18,7 @@ use crate::features::instance::content_menu::{ContentMenuState, render_content_m
 use crate::features::instance::icon::instance_icon_el;
 use crate::features::instance::install_button::render_install_button;
 use crate::i18n::{Language, tr, tr_fmt, tr_opt};
-use crate::render::image_queue::ImageQueue;
+use crate::state::image_queue::ImageQueue;
 use crate::state::store::AppStore;
 use crate::theme;
 use crate::ui::button::Button;
@@ -1414,7 +1414,7 @@ impl Render for ContentTabView {
                                     .underline()
                                     .on_click(move |_, _, cx| {
                                         if let Ok(url) =
-                                            cobble_core::curseforge_search_url(kind_str)
+                                            cobble_core::links::curseforge_search_url(kind_str)
                                         {
                                             cx.open_url(&url);
                                         }

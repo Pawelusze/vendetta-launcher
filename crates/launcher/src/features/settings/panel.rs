@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
-use cobble_core::MICROSOFT_SETUP_URL;
 use cobble_core::game::java::DetectedJava;
+use cobble_core::links::MICROSOFT_SETUP_URL;
 use cobble_core::settings::GlobalSettings;
 use gpui::{
     AnyElement, AppContext, Context, Entity, FontWeight, InteractiveElement, IntoElement,

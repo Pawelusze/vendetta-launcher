@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use cobble_core::LibraryFolder;
 use cobble_core::instances::files;
+use cobble_core::instances::library::LibraryFolder;
 use cobble_core::paths::Paths;
 use gpui::Context;
 

@@ -1,6 +1,8 @@
 pub mod accounts;
+pub mod console;
 pub mod content;
 pub mod cooldown;
+pub mod image_queue;
 pub mod instances;
 pub mod notices;
 pub mod settings;

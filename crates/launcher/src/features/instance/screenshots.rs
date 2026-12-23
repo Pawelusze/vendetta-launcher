@@ -1,4 +1,4 @@
-use cobble_core::LibraryFolder;
+use cobble_core::instances::library::LibraryFolder;
 use cobble_core::instances::library::{self, Screenshot};
 use cobble_core::paths::Paths;
 use gpui::{

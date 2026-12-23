@@ -13,7 +13,7 @@ use crate::features::discover::sheet::{PackFilter, ProjectSheetView, SheetClosed
 use crate::features::instance::icon::instance_icon_el;
 use crate::i18n::format::{compact_number, loader_name};
 use crate::i18n::{Language, error_message, tr};
-use crate::render::image_queue::ImageQueue;
+use crate::state::image_queue::ImageQueue;
 use crate::state::instances::InstancesState;
 use crate::state::store::AppStore;
 use crate::state::ui::View;

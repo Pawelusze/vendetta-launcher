@@ -5,11 +5,11 @@ use cobble_core::instances::Instance;
 use cobble_core::settings::GlobalSettings;
 use gpui::{App, Entity, Global};
 
-use crate::features::console::window::ConsoleState;
 use crate::i18n::{Language, error_detail_message, tr, tr_fmt};
 use crate::render::surface::GlassFrameBus;
 use crate::runtime::CoreBridge;
 use crate::state::accounts::AccountsState;
+use crate::state::console::{ConsoleState, OpenConsole};
 use crate::state::content::ContentState;
 use crate::state::instances::InstancesState;
 use crate::state::notices::{NoticeState, UndoPayload};
@@ -71,11 +71,20 @@ impl AppStore {
     }
 
     pub fn open_console(&self, instance_id: String, cx: &mut App) {
-        ConsoleState::open(instance_id, cx);
+        self.request_console(instance_id, false, cx);
     }
 
     pub fn open_console_errors(&self, instance_id: String, cx: &mut App) {
-        ConsoleState::open_errors(instance_id, cx);
+        self.request_console(instance_id, true, cx);
+    }
+
+    fn request_console(&self, instance_id: String, errors_only: bool, cx: &mut App) {
+        self.console.update(cx, |_, cx| {
+            cx.emit(OpenConsole {
+                instance_id,
+                errors_only,
+            })
+        });
     }
 
     pub fn install_content(

@@ -1,6 +1,5 @@
 pub mod art;
 pub mod blocks;
-pub mod image_queue;
 mod panel_anim;
 pub mod pixelfont;
 pub mod scene_model;

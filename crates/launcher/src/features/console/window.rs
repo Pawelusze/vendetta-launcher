@@ -1,27 +1,23 @@
-use std::collections::VecDeque;
-use std::ops::Range;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use cobble_core::console::{ConsoleLine, Level};
+use cobble_core::console::Level;
 use gpui::{
     AnyElement, App, AppContext, Bounds, ClipboardItem, Context, Entity, FocusHandle, Focusable,
-    FontWeight, HighlightStyle, InteractiveElement, IntoElement, KeyDownEvent, ListAlignment,
-    ListOffset, ListState, MouseButton, ParentElement, Render, SharedString,
-    StatefulInteractiveElement, Styled, StyledText, Task, TitlebarOptions, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowHandle, WindowOptions, div, list, point,
-    prelude::FluentBuilder, px, rgba, size,
+    FontWeight, InteractiveElement, IntoElement, KeyDownEvent, ListAlignment, ListOffset,
+    ListState, MouseButton, ParentElement, Render, SharedString, StatefulInteractiveElement,
+    Styled, StyledText, Task, TitlebarOptions, Window, WindowBackgroundAppearance, WindowBounds,
+    WindowOptions, div, list, point, prelude::FluentBuilder, px, rgba, size,
 };
 
-use crate::app::macos;
-use crate::features::console::logcolor::colorize;
 use crate::features::console::profiler::ProfilerView;
 use crate::features::shell::window_controls::{
     drag_area, leading_padding, resize_edges, window_controls,
 };
-use crate::i18n::format::clock_time;
 use crate::i18n::tr;
+use crate::macos;
+use crate::state::console::{OpenConsole, PreparedLine};
 use crate::state::instances::InstancesState;
 use crate::state::store::AppStore;
 use crate::theme;
@@ -31,7 +27,6 @@ use crate::ui::segmented::{SegmentedOption, SegmentedStyle, SegmentedTrack, segm
 use crate::ui::select::{SelectChange, SelectOption, SelectStyle, SelectView};
 use crate::ui::text_input::{TextInput, TextInputEvent};
 
-const CAPACITY: usize = 6000;
 const VISIBLE: usize = 1800;
 const STICK_DISTANCE: f32 = 48.0;
 
@@ -48,239 +43,92 @@ enum LogFilter {
     Warn,
 }
 
-type StyledLine = (SharedString, Vec<(Range<usize>, HighlightStyle)>);
+pub fn open(request: &OpenConsole, cx: &mut App) {
+    let instance_id = request.instance_id.clone();
+    let store = AppStore::of(cx);
+    store.bridge.core.console.set_target(instance_id.clone());
+    store.console.update(cx, |s, cx| s.load(instance_id, cx));
 
-#[derive(Clone)]
-pub struct PreparedLine {
-    pub id: u64,
-    pub level: Level,
-    pub source: String,
-    pub message: SharedString,
-    pub formatted_time: SharedString,
-    pub styled: Option<StyledLine>,
-}
-
-impl PreparedLine {
-    fn from_core(line: ConsoleLine) -> Self {
-        let formatted_time: SharedString = line
-            .timestamp
-            .map(clock_time)
-            .or(line.time)
-            .unwrap_or_default()
-            .into();
-        let styled = colorize(&line.message).map(|parts| {
-            let mut plain = String::with_capacity(line.message.len());
-            let mut highlights = Vec::new();
-            for seg in parts {
-                let start = plain.len();
-                plain.push_str(&seg.text);
-                let end = plain.len();
-                if end > start && (seg.color.is_some() || seg.bold) {
-                    highlights.push((
-                        start..end,
-                        HighlightStyle {
-                            color: seg.color.map(|c| rgba(c).into()),
-                            font_weight: seg.bold.then_some(FontWeight::SEMIBOLD),
-                            ..Default::default()
-                        },
-                    ));
-                }
+    let want_errors = request.errors_only && store.console.read(cx).error_count > 0;
+    let existing = store
+        .console
+        .read(cx)
+        .window
+        .and_then(|handle| handle.downcast::<ConsoleWindowView>());
+    if let Some(handle) = existing {
+        let focused = handle.update(cx, |view, window, cx| {
+            view.tab = ConsoleTab::Console;
+            if want_errors {
+                view.filter = LogFilter::Error;
             }
-            (plain.into(), highlights)
+            view.on_target_loaded(cx);
+            window.activate_window();
         });
-        Self {
-            id: line.id,
-            level: line.level,
-            source: line.source,
-            message: line.message.into(),
-            formatted_time,
-            styled,
-        }
-    }
-
-    fn matches(&self, needle_lower: &str) -> bool {
-        contains_ci(&self.source, needle_lower) || contains_ci(&self.message, needle_lower)
-    }
-}
-
-fn contains_ci(haystack: &str, needle_lower: &str) -> bool {
-    if needle_lower.is_ascii() && haystack.is_ascii() {
-        let nb = needle_lower.as_bytes();
-        haystack
-            .as_bytes()
-            .windows(nb.len())
-            .any(|w| w.eq_ignore_ascii_case(nb))
-    } else {
-        haystack.to_lowercase().contains(needle_lower)
-    }
-}
-
-#[derive(Default)]
-pub struct ConsoleState {
-    pub target: String,
-    pub lines: VecDeque<Arc<PreparedLine>>,
-    pub error_count: usize,
-    pub warn_count: usize,
-    pub version: u64,
-    pub window: Option<WindowHandle<ConsoleWindowView>>,
-    opening: Option<gpui::Task<()>>,
-}
-
-impl ConsoleState {
-    pub fn load(&mut self, id: String, cx: &mut Context<Self>) {
-        self.target = id.clone();
-        let loaded = if id.is_empty() {
-            Vec::new()
-        } else {
-            AppStore::of(cx).bridge.core.console.lines(&id)
-        };
-        let skip = loaded.len().saturating_sub(CAPACITY);
-        self.lines.clear();
-        self.error_count = 0;
-        self.warn_count = 0;
-        for raw in loaded.into_iter().skip(skip) {
-            match raw.level {
-                Level::Error => self.error_count += 1,
-                Level::Warn => self.warn_count += 1,
-                _ => {}
-            }
-            self.lines.push_back(Arc::new(PreparedLine::from_core(raw)));
-        }
-        self.version = self.version.wrapping_add(1);
-        cx.notify();
-    }
-
-    pub fn append_lines(
-        &mut self,
-        instance: &str,
-        incoming: Vec<ConsoleLine>,
-        cx: &mut Context<Self>,
-    ) {
-        if instance != self.target || incoming.is_empty() {
+        if focused.is_ok() {
             return;
         }
-        for raw in incoming {
-            match raw.level {
-                Level::Error => self.error_count += 1,
-                Level::Warn => self.warn_count += 1,
-                _ => {}
+        store.console.update(cx, |s, _| s.window = None);
+    }
+
+    store.bridge.console_watching.store(true, Ordering::Relaxed);
+    let lang = store.lang(cx);
+    let bounds = WindowBounds::Windowed(Bounds::centered(
+        None,
+        size(px(theme::CONSOLE_WIDTH), px(theme::CONSOLE_HEIGHT)),
+        cx,
+    ));
+    let options = WindowOptions {
+        window_bounds: Some(bounds),
+        window_min_size: Some(size(
+            px(theme::CONSOLE_MIN_WIDTH),
+            px(theme::CONSOLE_MIN_HEIGHT),
+        )),
+        titlebar: Some(TitlebarOptions {
+            title: Some(tr(lang, "console.title").into()),
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(18.0), px(19.0))),
+        }),
+        window_background: WindowBackgroundAppearance::Opaque,
+        focus: true,
+        show: true,
+        ..Default::default()
+    };
+
+    if store.console.read(cx).opening.is_some() {
+        return;
+    }
+    let window = cx.open_window(options, move |window, cx| {
+        cx.new(|cx| {
+            let mut view = ConsoleWindowView::new(window, cx);
+            if want_errors {
+                view.filter = LogFilter::Error;
+                view.rebuild_shown(cx);
             }
-            self.lines.push_back(Arc::new(PreparedLine::from_core(raw)));
-        }
-        while self.lines.len() > CAPACITY {
-            if let Some(old) = self.lines.pop_front() {
-                match old.level {
-                    Level::Error => self.error_count = self.error_count.saturating_sub(1),
-                    Level::Warn => self.warn_count = self.warn_count.saturating_sub(1),
-                    _ => {}
-                }
-            }
-        }
-        self.version = self.version.wrapping_add(1);
-        cx.notify();
-    }
-
-    pub fn clear(&mut self, cx: &mut Context<Self>) {
-        self.lines.clear();
-        self.error_count = 0;
-        self.warn_count = 0;
-        if !self.target.is_empty() {
-            AppStore::of(cx).bridge.core.console.clear(&self.target);
-        }
-        self.version = self.version.wrapping_add(1);
-        cx.notify();
-    }
-
-    pub fn open_errors(instance_id: String, cx: &mut App) {
-        Self::open_with_filter(instance_id, true, cx);
-    }
-
-    pub fn open(instance_id: String, cx: &mut App) {
-        Self::open_with_filter(instance_id, false, cx);
-    }
-
-    fn open_with_filter(instance_id: String, errors_only: bool, cx: &mut App) {
-        let store = AppStore::of(cx);
-        store.bridge.core.console.set_target(instance_id.clone());
-        store.console.update(cx, |s, cx| s.load(instance_id, cx));
-
-        let want_errors = errors_only && store.console.read(cx).error_count > 0;
-        if let Some(handle) = store.console.read(cx).window {
-            let focused = handle.update(cx, |view, window, cx| {
-                view.tab = ConsoleTab::Console;
-                if want_errors {
-                    view.filter = LogFilter::Error;
-                }
-                view.on_target_loaded(cx);
-                window.activate_window();
+            view
+        })
+    });
+    store.console.update(cx, |s, cx| {
+        s.opening = Some(cx.spawn(async move |this, cx| {
+            let handle = window.await.ok().map(Into::into);
+            let _ = this.update(cx, |s, _| {
+                s.window = handle;
+                s.opening = None;
             });
-            if focused.is_ok() {
-                return;
-            }
-            store.console.update(cx, |s, _| s.window = None);
-        }
-
-        store.bridge.console_watching.store(true, Ordering::Relaxed);
-        let lang = store.lang(cx);
-        let bounds = WindowBounds::Windowed(Bounds::centered(
-            None,
-            size(px(theme::CONSOLE_WIDTH), px(theme::CONSOLE_HEIGHT)),
-            cx,
-        ));
-        let options = WindowOptions {
-            window_bounds: Some(bounds),
-            window_min_size: Some(size(
-                px(theme::CONSOLE_MIN_WIDTH),
-                px(theme::CONSOLE_MIN_HEIGHT),
-            )),
-            titlebar: Some(TitlebarOptions {
-                title: Some(tr(lang, "console.title").into()),
-                appears_transparent: true,
-                traffic_light_position: Some(point(px(18.0), px(19.0))),
-            }),
-            window_background: WindowBackgroundAppearance::Opaque,
-            focus: true,
-            show: true,
-            ..Default::default()
-        };
-
-        if store.console.read(cx).opening.is_some() {
-            return;
-        }
-        let window = cx.open_window(options, move |window, cx| {
-            cx.new(|cx| {
-                let mut view = ConsoleWindowView::new(window, cx);
-                if want_errors {
-                    view.filter = LogFilter::Error;
-                    view.rebuild_shown(cx);
-                }
-                view
-            })
-        });
-        store.console.update(cx, |s, cx| {
-            s.opening = Some(cx.spawn(async move |this, cx| {
-                let handle = window.await.ok();
-                let _ = this.update(cx, |s, _| {
-                    s.window = handle;
-                    s.opening = None;
-                });
-            }));
-        });
-    }
-
-    pub fn close_window(cx: &mut App) {
-        let store = AppStore::of(cx);
-        store
-            .bridge
-            .console_watching
-            .store(false, Ordering::Relaxed);
-        let handle = store.console.update(cx, |s, _| s.window.take());
-        if let Some(handle) = handle {
-            let _ = handle.update(cx, |_, window, _| window.remove_window());
-        }
-    }
+        }));
+    });
 }
 
+pub fn close(cx: &mut App) {
+    let store = AppStore::of(cx);
+    store
+        .bridge
+        .console_watching
+        .store(false, Ordering::Relaxed);
+    let handle = store.console.update(cx, |s, _| s.window.take());
+    if let Some(handle) = handle {
+        let _ = handle.update(cx, |_, window, _| window.remove_window());
+    }
+}
 pub struct ConsoleWindowView {
     tab: ConsoleTab,
     tab_track: SegmentedTrack,

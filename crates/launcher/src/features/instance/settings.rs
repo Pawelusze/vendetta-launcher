@@ -1,4 +1,4 @@
-use cobble_core::ExportFormat;
+use cobble_core::instances::library::ExportFormat;
 use cobble_core::instances::{Hooks, Instance};
 use gpui::{
     AnyElement, AppContext, Context, Entity, FontWeight, IntoElement, ParentElement, Render,

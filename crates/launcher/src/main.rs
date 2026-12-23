@@ -10,6 +10,7 @@ mod assets;
 mod bench;
 mod features;
 mod i18n;
+mod macos;
 mod render;
 mod runtime;
 mod state;

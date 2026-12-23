@@ -1,10 +1,11 @@
 pub mod content;
+pub mod export;
 mod gate;
 pub mod pack;
 mod search;
 
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{LazyLock, RwLock};
 use std::time::{Duration, Instant};
 
@@ -436,20 +437,6 @@ pub async fn versions_by_hash(
     Ok(combined)
 }
 
-pub fn safe_relative(path: &str) -> Result<PathBuf> {
-    let candidate = Path::new(path);
-    let safe = !path.is_empty()
-        && !path.contains('\\')
-        && candidate
-            .components()
-            .all(|component| matches!(component, Component::Normal(_)));
-    if safe {
-        Ok(candidate.to_owned())
-    } else {
-        Err(Error::UnsafePack(path.to_owned()))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -469,13 +456,5 @@ mod tests {
         assert!(!is_allowed("http://cdn.modrinth.com/data/a/b.jar"));
         assert!(!is_allowed("https://evil.example/b.jar"));
         assert!(!is_allowed("https://cdn.modrinth.com.evil.example/b.jar"));
-    }
-
-    #[test]
-    fn rejects_escaping_paths() {
-        assert!(safe_relative("mods/a.jar").is_ok());
-        for path in ["../a", "mods/../../a", "/etc/passwd", "", "mods\\..\\a"] {
-            assert!(safe_relative(path).is_err(), "{path}");
-        }
     }
 }

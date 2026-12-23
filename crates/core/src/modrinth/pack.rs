@@ -9,14 +9,13 @@ use tokio::task::spawn_blocking;
 use zip::ZipArchive;
 
 use super::{
-    FileHashes, Project, ProjectVersion, VersionFile, is_allowed, projects, safe_relative,
-    versions_by_hash,
+    FileHashes, Project, ProjectVersion, VersionFile, is_allowed, projects, versions_by_hash,
 };
 use crate::error::{Error, Result};
 use crate::game::download::{self, Item};
 use crate::game::loader::{Loader, LoaderKind, valid_version};
 use crate::instances::{ContentKind, ContentRecord};
-use crate::paths::Paths;
+use crate::paths::{Paths, safe_relative};
 
 pub const INDEX_NAME: &str = "modrinth.index.json";
 pub const OVERRIDES: &str = "overrides/";

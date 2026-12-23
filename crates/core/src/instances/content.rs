@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{ContentRecord, Instance, InstanceStore, files};
 use crate::error::{Error, Result};
-use crate::modrinth;
+use crate::paths::safe_relative;
 
 const MAX_IMPORT_BYTES: u64 = 512 * 1024 * 1024;
 const MAX_IMPORT_NAME: usize = 128;
@@ -169,7 +169,7 @@ impl InstanceStore {
     }
 
     fn content_path(&self, id: &str, file: &str) -> Result<PathBuf> {
-        let relative = modrinth::safe_relative(file)?;
+        let relative = safe_relative(file)?;
         if ContentKind::from_path(file).is_none() {
             return Err(Error::UnsafePack(file.to_owned()));
         }

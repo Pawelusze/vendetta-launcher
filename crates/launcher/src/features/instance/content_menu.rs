@@ -53,7 +53,7 @@ pub fn render_content_menu(
             false,
             false,
             move |_, window, cx| {
-                if let Ok(url) = cobble_core::modrinth_project_url(&project) {
+                if let Ok(url) = cobble_core::links::modrinth_project_url(&project) {
                     cx.open_url(&url);
                 }
                 close(window, cx);

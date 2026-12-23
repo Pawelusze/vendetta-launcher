@@ -1,12 +1,11 @@
-pub mod macos;
 pub mod window_state;
 
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Instant;
 
-use cobble_core::DroppedFile;
 use cobble_core::events::CoreEvent;
+use cobble_core::instances::library::DroppedFile;
 use futures::StreamExt;
 use futures::channel::mpsc::UnboundedReceiver;
 use gpui::{
@@ -16,7 +15,7 @@ use gpui::{
 };
 
 use crate::features::accounts::profile_menu::ProfileMenuView;
-use crate::features::console::window::ConsoleState;
+use crate::features::console::window as console_window;
 use crate::features::dialogs::crash_report::CrashDialogView;
 use crate::features::dialogs::duplicate::DuplicateDialogView;
 use crate::features::dialogs::incompatible::IncompatibleDialogView;
@@ -30,11 +29,13 @@ use crate::features::shell::navbar::render_navbar;
 use crate::features::shell::notice_line::{execute_undo_payload, render_notice_line};
 use crate::features::shell::window_controls::resize_edges;
 use crate::i18n::{tr, tr_fmt};
+use crate::macos;
 use crate::render::art::{DEFAULT_BACKGROUND, background_key_for};
 use crate::render::surface::{GlassFrameBus, glass_backdrop};
 use crate::render::tint::{fallback_tint, tint_for_art};
 use crate::runtime::CoreBridge;
 use crate::state::accounts::AccountsState;
+use crate::state::console::{ConsoleState, OpenConsole};
 use crate::state::content::ContentState;
 use crate::state::instances::InstancesState;
 use crate::state::notices::NoticeState;
@@ -136,6 +137,11 @@ impl LauncherApp {
         cx.observe(&notices, |_, _, cx| cx.notify()).detach();
         cx.observe(&stage, |_, _, cx| cx.notify()).detach();
 
+        cx.subscribe(&console, |_, _, request: &OpenConsole, cx| {
+            console_window::open(request, cx);
+        })
+        .detach();
+
         cx.observe_window_bounds(window, |_, window, _| {
             window_state::save_main_window_bounds(window.bounds(), window.is_maximized());
         })
@@ -166,7 +172,7 @@ impl LauncherApp {
         .detach();
 
         window.on_window_should_close(cx, move |_, cx| {
-            ConsoleState::close_window(cx);
+            console_window::close(cx);
             true
         });
 
@@ -540,7 +546,12 @@ impl LauncherApp {
         let rt = self.bridge.runtime.clone();
         cx.spawn(async move |this, cx| {
             let res = rt
-                .spawn_blocking(move || (tint_for_art(art), cobble_core::classify_files(&paths)))
+                .spawn_blocking(move || {
+                    (
+                        tint_for_art(art),
+                        cobble_core::instances::library::classify_files(&paths),
+                    )
+                })
                 .await;
             if let Ok((tint, kinds)) = res {
                 let _ = this.update(cx, |app, cx| {
@@ -578,7 +589,9 @@ impl LauncherApp {
         let paths_for_cls = owned.clone();
         cx.spawn(async move |_this, cx| {
             let Ok(kinds) = rt
-                .spawn_blocking(move || cobble_core::classify_files(&paths_for_cls))
+                .spawn_blocking(move || {
+                    cobble_core::instances::library::classify_files(&paths_for_cls)
+                })
                 .await
             else {
                 return;

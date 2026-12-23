@@ -1,24 +1,23 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::fs::{self, DirEntry, File};
 use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 
-use reqwest::Client;
 use serde::Serialize;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+use super::content::import_kind;
 use super::{ContentKind, Instance, InstanceStore, NewInstance, files};
 use crate::clock::epoch_ms;
 use crate::error::{Error, Result};
 use crate::game::loader::valid_version;
-use crate::modrinth::pack::{self, PackFile, PackIndex};
-use crate::modrinth::{self, ProjectVersion, safe_relative};
-use crate::paths::Paths;
+use crate::paths::{Paths, safe_relative};
 
-const ZIP_BUFFER: usize = 64 * 1024;
+pub(crate) const ZIP_BUFFER: usize = 64 * 1024;
 
 pub const MANIFEST: &str = "instance.json";
+const MAX_CLASSIFIED_FILES: usize = 64;
 const GAME_ROOT: &str = "game/";
 const SKIPPED: [&str; 6] = [
     "logs",
@@ -203,7 +202,7 @@ fn skipped(relative: &Path) -> bool {
         .is_some_and(|first| SKIPPED.contains(&first))
 }
 
-fn add_tree<W: Write + io::Seek>(
+pub(crate) fn add_tree<W: Write + io::Seek>(
     writer: &mut ZipWriter<W>,
     root: &Path,
     base: &Path,
@@ -232,7 +231,7 @@ fn add_tree<W: Write + io::Seek>(
     Ok(())
 }
 
-fn export_path(name: &str, extension: &str) -> Result<PathBuf> {
+pub(crate) fn export_path(name: &str, extension: &str) -> Result<PathBuf> {
     let home = std::env::var_os("HOME")
         .or_else(|| std::env::var_os("USERPROFILE"))
         .map(PathBuf::from)
@@ -266,59 +265,6 @@ pub fn export_zip(paths: &Paths, store: &InstanceStore, id: &str) -> Result<Path
     writer.write_all(&serde_json::to_vec_pretty(&instance)?)?;
     let game = paths.game(id);
     add_tree(&mut writer, &game, &game, GAME_ROOT, &|_| false)?;
-    writer.finish()?.flush()?;
-    Ok(target)
-}
-
-pub async fn export_mrpack(
-    http: &Client,
-    paths: &Paths,
-    store: &InstanceStore,
-    id: &str,
-) -> Result<PathBuf> {
-    let instance = store.get(id)?;
-    let ids: Vec<String> = instance
-        .content
-        .iter()
-        .map(|record| record.version_id.clone())
-        .collect();
-    let versions = modrinth::versions_by_ids(http, &ids).await?;
-    let game = paths.game(id);
-    tokio::task::spawn_blocking(move || write_mrpack(&instance, &versions, &game)).await?
-}
-
-fn write_mrpack(instance: &Instance, versions: &[ProjectVersion], game: &Path) -> Result<PathBuf> {
-    let by_version: HashMap<&str, &ProjectVersion> = versions
-        .iter()
-        .map(|version| (version.id.as_str(), version))
-        .collect();
-    let mut files = Vec::new();
-    let mut packed = HashSet::new();
-    for record in &instance.content {
-        let Some(file) = by_version
-            .get(record.version_id.as_str())
-            .and_then(|version| version.primary_file())
-        else {
-            continue;
-        };
-        if !game.join(&record.file).is_file() {
-            continue;
-        }
-        files.push(PackFile::new(record.file.clone(), file));
-        packed.insert(PathBuf::from(&record.file));
-    }
-    let index = PackIndex::new(
-        instance.name.clone(),
-        &instance.game_version,
-        instance.loader.as_ref(),
-        files,
-    );
-    let target = export_path(&instance.name, "mrpack")?;
-    let mut writer = ZipWriter::new(BufWriter::with_capacity(ZIP_BUFFER, File::create(&target)?));
-    writer.start_file(pack::INDEX_NAME, SimpleFileOptions::default())?;
-    writer.write_all(&serde_json::to_vec_pretty(&index)?)?;
-    let exclude = |relative: &Path| packed.contains(relative) || relative.starts_with("saves");
-    add_tree(&mut writer, game, game, pack::OVERRIDES, &exclude)?;
     writer.finish()?.flush()?;
     Ok(target)
 }
@@ -396,4 +342,62 @@ pub fn is_instance_archive(path: &Path) -> bool {
             .is_some_and(|mut archive| archive.by_name(MANIFEST).is_ok()),
         _ => false,
     }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ExportFormat {
+    Zip,
+    Mrpack,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DroppedFile {
+    Instance,
+    Mod,
+    Resourcepack,
+    Shader,
+    Unknown,
+}
+
+impl From<Option<ContentKind>> for DroppedFile {
+    fn from(kind: Option<ContentKind>) -> Self {
+        match kind {
+            Some(ContentKind::Mod) => Self::Mod,
+            Some(ContentKind::Resourcepack) => Self::Resourcepack,
+            Some(ContentKind::Shader) => Self::Shader,
+            None => Self::Unknown,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LibraryFolder {
+    Saves,
+    Screenshots,
+}
+
+impl LibraryFolder {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Saves => "saves",
+            Self::Screenshots => "screenshots",
+        }
+    }
+}
+
+pub fn classify_files(paths: &[PathBuf]) -> Vec<DroppedFile> {
+    paths
+        .iter()
+        .take(MAX_CLASSIFIED_FILES)
+        .map(|path| {
+            if is_instance_archive(path) {
+                DroppedFile::Instance
+            } else {
+                import_kind(path, true).into()
+            }
+        })
+        .collect()
 }

@@ -14,8 +14,8 @@ use crate::features::discover::pack_cover::render_pack_cover;
 use crate::features::instance::icon::instance_icon_el;
 use crate::i18n::format::{compact_number, loader_name};
 use crate::i18n::{error_message, tr, tr_fmt};
-use crate::render::image_queue::ImageQueue;
 use crate::render::textures::cached_remote_banner;
+use crate::state::image_queue::ImageQueue;
 use crate::state::store::AppStore;
 use crate::theme;
 use crate::ui::button::Button;
@@ -912,7 +912,7 @@ impl Render for ProjectSheetView {
             .child(release)
             .child(
                 Button::outline("sheet-redirect", "Modrinth").on_click(move |_, cx| {
-                    if let Ok(url) = cobble_core::modrinth_project_url(&proj_url_id) {
+                    if let Ok(url) = cobble_core::links::modrinth_project_url(&proj_url_id) {
                         cx.open_url(&url);
                     }
                 }),

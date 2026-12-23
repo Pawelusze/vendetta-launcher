@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use cobble_core::DroppedFile;
+use cobble_core::instances::library::DroppedFile;
 use gpui::{
     AnyElement, App, DispatchPhase, FileDropEvent, FontWeight, Hsla, IntoElement, ParentElement,
     Rgba, Styled, Window, canvas, div, linear_color_stop, linear_gradient, prelude::FluentBuilder,
